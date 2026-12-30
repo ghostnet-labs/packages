@@ -1,6 +1,6 @@
 name: Board script tests
 
-# Runs the shell unit tests under boards/*/tests/ and utils/*/tests/
+# Runs the shell and Python tests under boards/*/tests/ and utils/*/tests/
 # (first-boot uci-defaults, board.d scripts and small services, run against
 # mocked uci). They need no OpenWrt
 # build, so a change to a board's defaults is checked in seconds instead
@@ -51,14 +51,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Run every boards/*/tests/*.sh and utils/*/tests/*.sh
+      - name: Run every script in boards/*/tests and utils/*/tests
         run: |
           set -euo pipefail
           status=0
-          for t in boards/*/tests/*.sh utils/*/tests/*.sh; do
+          for t in {boards,utils}/*/tests/*.{sh,py}; do
             [ -e "$t" ] || continue
             echo "::group::$t"
-            bash "$t" || { echo "::error file=$t::$t failed"; status=1; }
+            case "$t" in *.py) run=python3 ;; *) run=bash ;; esac
+            "$run" "$t" || { echo "::error file=$t::$t failed"; status=1; }
             echo "::endgroup::"
           done
           exit "$status"
