@@ -67,7 +67,8 @@ jobs:
     name: Build (${{ matrix.target }}/${{ matrix.subtarget }})
     needs: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # An upstream sync builds dozens of packages. The merge gate waits 340 minutes.
+    timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
@@ -96,6 +97,15 @@ jobs:
             libncurses-dev libssl-dev python3-setuptools rsync unzip zlib1g-dev \
             file wget zstd swig ccache
 
+      # The download has taken 43 minutes. Saved right after it, so a failed build keeps it.
+      - name: Restore the OpenWrt SDK download
+        if: env.PACKAGES != ''
+        id: sdk
+        uses: actions/cache/restore@v6
+        with:
+          path: sdk-download
+          key: openwrt-sdk-${{ env.OPENWRT_VERSION }}-${{ matrix.target }}-${{ matrix.subtarget }}
+
       - name: Download and verify the OpenWrt SDK
         if: env.PACKAGES != ''
         env:
@@ -105,13 +115,20 @@ jobs:
           base="https://downloads.openwrt.org/releases/$OPENWRT_VERSION/targets/$TARGET/$SUBTARGET"
           # The OpenWrt CDN cuts long transfers off; resume and retry.
           fetch() { wget -q --tries=10 --waitretry=5 --retry-connrefused --continue "$1"; }
-          fetch "$base/sha256sums"
+          mkdir -p sdk-download sdk
+          cd sdk-download
+          [ -f sha256sums ] || fetch "$base/sha256sums"
           sdk=$(grep -oE 'openwrt-sdk-[^ ]+\.tar\.zst' sha256sums)
-          fetch "$base/$sdk"
+          [ -f "$sdk" ] || fetch "$base/$sdk"
           grep " \*$sdk\$" sha256sums | sha256sum -c -
-          mkdir sdk
-          tar --zstd -xf "$sdk" -C sdk --strip-components=1
-          rm "$sdk"
+          tar --zstd -xf "$sdk" -C ../sdk --strip-components=1
+
+      - name: Save the OpenWrt SDK download
+        if: env.PACKAGES != '' && steps.sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: sdk-download
+          key: ${{ steps.sdk.outputs.cache-primary-key }}
 
       - name: Use the firmware's pinned feeds with this checkout as openmanet
         if: env.PACKAGES != ''
