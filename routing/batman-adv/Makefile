@@ -4,7 +4,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=batman-adv
 PKG_VERSION:=2026.4
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://downloads.open-mesh.org/batman/releases/batman-adv-$(PKG_VERSION)
@@ -83,6 +83,13 @@ define Build/Prepare
 	$(call Build/Prepare/Default)
 	# The mac80211 backport already provides the LINUX_VERSION_IS_* macros.
 	$(RM) $(PKG_BUILD_DIR)/compat-include/linux/version.h
+endef
+
+define Build/Configure
+	# mac80211 6.12.96 defines the spinlock_bh guard, too, and 6.12.61 does not.
+	if grep -q 'DEFINE_LOCK_GUARD_1(spinlock_bh' $(STAGING_DIR)/usr/include/mac80211-backport/linux/spinlock.h; then \
+		$(RM) $(PKG_BUILD_DIR)/compat-include/linux/spinlock.h; \
+	fi
 endef
 
 define Build/Compile
