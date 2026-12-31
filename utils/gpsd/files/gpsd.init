@@ -12,6 +12,7 @@ validate_section_gpsd()
 		'enabled:bool:1' \
 		'device:string' \
 		'listen_globally:bool:0' \
+		'readonly:bool:0' \
 		'port:port:2947'
 }
 
@@ -23,6 +24,27 @@ gpsd_instance()
 	}
 
 	[ "$enabled" = "0" ] && return 1
+	if [ -x /usr/libexec/openmanet-gps-device ]; then
+		local resolved_device
+		resolved_device=$(/usr/libexec/openmanet-gps-device "$device") || {
+			logger -t gpsd "GPS UART unavailable ($device); service not started"
+			return 0
+		}
+		device="$resolved_device"
+	fi
+
+	# gpsd drops to nobody:dialout after its first device open. Magic Hat
+	# (pairing /dev/ttyAMA0 with /dev/pps0 for kernel PPS) checks
+	# access(R_OK|W_OK) on the pps node at device activation, which can
+	# happen after the drop when the UART open is retried through the -F
+	# control socket. devtmpfs creates ppsN as root:root 0600, so grant
+	# the group up front. No-op on boards without a pps device.
+	local pps
+	for pps in /dev/pps[0-9]*; do
+		[ -c "$pps" ] || continue
+		chgrp dialout "$pps" 2>/dev/null
+		chmod 660 "$pps" 2>/dev/null
+	done
 
 	procd_open_instance
 	# -F: control socket keeps gpsd alive (and retrying the device on each
@@ -32,6 +54,7 @@ gpsd_instance()
 	procd_set_param command "$PROG" -N -n -F /var/run/gpsd.sock
 
 	[ "$listen_globally" -ne 0 ] && procd_append_param command -G
+	[ "${readonly:-0}" -ne 0 ] && procd_append_param command -b
 	procd_append_param command -S "$port"
 	# device may list several space-separated sources, e.g. a GNSS tty
 	# plus a separate /dev/ppsN for a GPIO PPS line
