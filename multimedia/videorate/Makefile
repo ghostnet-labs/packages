@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=videorate
 PKG_VERSION:=0.1.1
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://github.com/OpenMANET/videorate/releases/download/v$(PKG_VERSION)/
@@ -11,6 +11,8 @@ PKG_LICENSE:=GPL-3.0-only
 PKG_LICENSE_FILES:=LICENSE
 PKG_BUILD_DEPENDS:=golang/host
 PKG_BUILD_PARALLEL:=1
+# Go's MIPS assembly does not build as MIPS16, which mt7621 uses by default.
+PKG_BUILD_FLAGS:=no-mips16
 
 GO_PKG:=github.com/OpenMANET/videorate
 GO_PKG_BUILD_PKG:=$(GO_PKG)
