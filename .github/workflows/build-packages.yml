@@ -113,8 +113,8 @@ jobs:
           SUBTARGET: ${{ matrix.subtarget }}
         run: |
           base="https://downloads.openwrt.org/releases/$OPENWRT_VERSION/targets/$TARGET/$SUBTARGET"
-          # The OpenWrt CDN cuts long transfers off; resume and retry.
-          fetch() { wget -q --tries=10 --waitretry=5 --retry-connrefused --continue "$1"; }
+          # The OpenWrt CDN cuts long transfers off, or answers 5xx; resume and retry.
+          fetch() { wget -nv --tries=10 --waitretry=5 --retry-connrefused --retry-on-http-error=500,502,503,504 --continue "$1"; }
           mkdir -p sdk-download sdk
           cd sdk-download
           [ -f sha256sums ] || fetch "$base/sha256sums"
